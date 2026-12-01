@@ -2,6 +2,7 @@ import { DialectOptions } from '../../dialect.js';
 import { expandPhrases } from '../../expandPhrases.js';
 import { functions } from './transactsql.functions.js';
 import { dataTypes, keywords } from './transactsql.keywords.js';
+import { EOF_TOKEN, Token, TokenType } from '../../lexer/token.js';
 
 const reservedSelect = expandPhrases(['SELECT [ALL | DISTINCT]']);
 
@@ -273,6 +274,7 @@ export const transactsql: DialectOptions = {
     ],
     propertyAccessOperators: ['..'],
     // TODO: Support for money constants
+    postProcess,
   },
   formatOptions: {
     alwaysDenseOperators: ['::'],
@@ -280,3 +282,23 @@ export const transactsql: DialectOptions = {
     tabularOnelineClauses,
   },
 };
+
+// Converts WITH token from RESERVED_CLAUSE to RESERVED_KEYWORD when it introduces
+// a parenthesized list of hints or options, like in table hints:
+//
+//   SELECT * FROM tbl WITH (NOLOCK)
+//
+// A WITH-clause (common table expression) is never directly followed by a parenthesis.
+function postProcess(tokens: Token[]): Token[] {
+  return tokens.map((token, i) => {
+    const nextToken = tokens[i + 1] || EOF_TOKEN;
+    if (
+      token.type === TokenType.RESERVED_CLAUSE &&
+      token.text === 'WITH' &&
+      nextToken.text === '('
+    ) {
+      return { ...token, type: TokenType.RESERVED_KEYWORD };
+    }
+    return token;
+  });
+}

@@ -276,4 +276,38 @@ describe('TransactSqlFormatter', () => {
         )
     `);
   });
+
+  // Issue #867
+  it('formats WITH table hints as part of the table reference', () => {
+    expect(
+      format(
+        `SELECT * FROM table1 WITH (NOLOCK) LEFT JOIN table2 AS t2 WITH (NOLOCK) ON t2.id = table1.id;
+        UPDATE table1 WITH (ROWLOCK) SET col = 1;`
+      )
+    ).toBe(dedent`
+      SELECT
+        *
+      FROM
+        table1 WITH (NOLOCK)
+        LEFT JOIN table2 AS t2 WITH (NOLOCK) ON t2.id = table1.id;
+
+      UPDATE table1 WITH (ROWLOCK)
+      SET
+        col = 1;
+    `);
+  });
+
+  it('still formats WITH clause of common table expressions', () => {
+    expect(format(`WITH cte (x) AS (SELECT 1) SELECT x FROM cte`)).toBe(dedent`
+      WITH
+        cte (x) AS (
+          SELECT
+            1
+        )
+      SELECT
+        x
+      FROM
+        cte
+    `);
+  });
 });
